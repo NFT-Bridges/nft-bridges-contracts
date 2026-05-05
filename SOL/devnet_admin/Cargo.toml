@@ -1,0 +1,19 @@
+[package]
+name = "solana-bridge-devnet-admin"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1"
+anchor-lang = { version = "0.30.1", features = ["init-if-needed"] }
+anchor-spl = { version = "0.30.1", features = ["metadata", "token"] }
+borsh = "0.10.4"
+ccip-basic-receiver = { path = "..", package = "ccip-basic-receiver", features = ["cpi"] }
+hex = "0.4"
+mpl-bubblegum = "1.4.0"
+mpl-token-metadata = "4.1.2"
+solana-client = "1.18.26"
+solana-program = "1.18.26"
+solana-sdk = "1.18.26"
+spl-account-compression = "0.4.2"
+spl-associated-token-account = "3.0.4"
