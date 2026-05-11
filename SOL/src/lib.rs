@@ -20,7 +20,7 @@ pub mod wire;
 // Re-export account structures for use in program entry points
 use context::*;
 
-declare_id!("2Mh7a7oB7JAZPTpHXAf1xaNDK1ecPv3yLptQfHPV52N9");
+declare_id!("5XQnW8Xi2WgFhnedZKT6wqFzr1Zcif6oCLW9E8ND1tn6");
 
 /// Token program IDs
 pub mod token_programs {

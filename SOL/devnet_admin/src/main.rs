@@ -17,7 +17,7 @@ use spl_account_compression::{state::CONCURRENT_MERKLE_TREE_HEADER_SIZE_V1, Conc
 
 const DEFAULT_MAX_DEPTH: usize = 14;
 const DEFAULT_MAX_BUFFER_SIZE: usize = 64;
-const ASSET_PROGRAM_ID: &str = "whQQhsqBfJJjvdoQTwYVMJd67DPpengeKtgsYN7vepx";
+const ASSET_PROGRAM_ID: &str = "BLraGeYr2uPW7pPPHLiYq3JzC2seVSDy9zFMoF3NM7iQ";
 const ASSET_OWNER_SEED: &[u8] = b"Owner";
 const ASSET_FEE_SEED: &[u8] = b"Fee_Details";
 const ASSET_VAULT_SEED: &[u8] = b"VAULT";

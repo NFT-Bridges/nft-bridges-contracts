@@ -28,7 +28,7 @@ use anchor_lang::solana_program::{instruction::Instruction, program::invoke};
 use anchor_lang::system_program::{transfer, Transfer};
 use anchor_lang::{system_program, Discriminator};
 
-declare_id!("whQQhsqBfJJjvdoQTwYVMJd67DPpengeKtgsYN7vepx");
+declare_id!("BLraGeYr2uPW7pPPHLiYq3JzC2seVSDy9zFMoF3NM7iQ");
 
 #[constant]
 pub const COLLECTION: &str = "Collection";
@@ -41,7 +41,7 @@ pub const OWNER_SEED: &[u8] = b"Owner";
 pub const FEE_SEED: &[u8] = b"Fee_Details";
 
 // ✅ CCIP RECIEVER program id (hardcoded)
-pub const CCIP_RECIEVER_PROGRAM: Pubkey = pubkey!("2Mh7a7oB7JAZPTpHXAf1xaNDK1ecPv3yLptQfHPV52N9");
+pub const CCIP_RECIEVER_PROGRAM: Pubkey = pubkey!("5XQnW8Xi2WgFhnedZKT6wqFzr1Zcif6oCLW9E8ND1tn6");
 // ✅ Gate seed under CCIP Receiver
 pub const CCIP_RECIEVER_PROGRAM_SEED: &[u8] = b"ccip_router_state";
 
@@ -771,180 +771,6 @@ pub mod anchor_compressed_nft {
             .metadata(metadata)
             .invoke_signed(signer_seeds)?;
 
-        Ok(())
-    }
-
-    pub fn push_to_bridge_modified<'a, 'b, 'c, 'info>(
-        ctx: Context<'a, 'b, 'c, 'info, PushToBridgeMod<'info>>,
-        root: [u8; 32],
-        data_hash: [u8; 32],
-        creator_hash: [u8; 32],
-        nonce: u64,
-        index: u32,
-        router_ix_data: Vec<u8>,
-        amount: u64,
-    ) -> Result<()> {
-        // Bind AccountInfos
-        let bbg = ctx.accounts.bubblegum_program.to_account_info();
-        let tree = ctx.accounts.tree_authority.to_account_info();
-        let owner = ctx.accounts.leaf_owner.to_account_info();
-        let del = ctx.accounts.leaf_delegate.to_account_info();
-        let newo = ctx.accounts.bridge_pda.to_account_info();
-        let mrkl = ctx.accounts.merkle_tree.to_account_info();
-        let logw = ctx.accounts.log_wrapper.to_account_info();
-        let comp = ctx.accounts.compression_program.to_account_info();
-        let sys = ctx.accounts.system_program.to_account_info();
-
-        let mut t = TransferCpiBuilder::new(&bbg);
-        t.tree_config(&tree)
-            .leaf_owner(&owner, true)
-            .leaf_delegate(&del, true)
-            .new_leaf_owner(&newo)
-            .merkle_tree(&mrkl)
-            .log_wrapper(&logw)
-            .compression_program(&comp)
-            .system_program(&sys)
-            .root(root)
-            .data_hash(data_hash)
-            .creator_hash(creator_hash)
-            .nonce(nonce)
-            .index(index);
-
-        // Pass through any extra Bubblegum-required remaining accounts (e.g., proof nodes)
-        for acc in ctx.remaining_accounts.iter() {
-            t.add_remaining_account(acc, false, false);
-        }
-
-        // For push, the signers are the EOAs (owner/delegate), so plain invoke is fine.
-        t.invoke()?;
-
-        let cpi_ctx = CpiContext::new(
-            ctx.accounts.system_program.to_account_info(),
-            Transfer {
-                from: ctx.accounts.authority.to_account_info(),
-                to: ctx.accounts.to.to_account_info(),
-            },
-        );
-
-        // let amount: u64 = ctx.accounts.fee_details.fee_lamports;
-
-        // Perform the transfer
-        transfer(cpi_ctx, amount)?;
-
-        let cpi_ctx = CpiContext::new(
-            ctx.accounts.system_program.to_account_info(),
-            Transfer {
-                from: ctx.accounts.authority.to_account_info(),
-                to: ctx.accounts.vault_pda.to_account_info(),
-            },
-        );
-        transfer(cpi_ctx, amount)?;
-
-        // ---- Optional guardrails (auto-detect SOL-fee mode) ----
-        // let is_sol_fee_mode = ctx.accounts.fee_token_mint.key() == Pubkey::default();
-        // if is_sol_fee_mode {
-        //     // For SOL fees: Token program = SystemProgram, fee token user ATA = default,
-        //     // and fee_token_receiver must NOT be the default pubkey (it should be Router Config.fee_aggregator).
-        //     require_keys_eq!(
-        //         ctx.accounts.fee_token_program.key(),
-        //         system_program::ID,
-        //         ProxyError::FeeProgramMustBeSystem
-        //     );
-        //     require!(
-        //         ctx.accounts.fee_token_user_associated_account.key() == Pubkey::default(),
-        //         ProxyError::UserAtaMustBeDefault
-        //     );
-        //     require!(
-        //         ctx.accounts.fee_token_receiver.key() != Pubkey::default(),
-        //         ProxyError::ReceiverCantBeDefaultForSol
-        //     );
-        // }
-
-        // ---- Build AccountMeta list in the EXACT order the Router expects ----
-        let metas = vec![
-            // 1) config
-            AccountMeta::new_readonly(ctx.accounts.config.key(), false),
-            // 2) dest_chain_state
-            AccountMeta::new(ctx.accounts.dest_chain_state.key(), false),
-            // 3) nonce (unchecked in Router, but writable)
-            AccountMeta::new(ctx.accounts.nonce.key(), false),
-            // 4) authority (signer)
-            // CHANGED: use bridge_pda as the signer for the Router CPI
-            AccountMeta::new(ctx.accounts.vault_pda.key(), true),
-            // 5) system_program
-            AccountMeta::new_readonly(ctx.accounts.system_program.key(), false),
-            // ---- Fee context ----
-            // 6) fee_token_program
-            AccountMeta::new_readonly(ctx.accounts.fee_token_program.key(), false),
-            // 7) fee_token_mint
-            AccountMeta::new_readonly(ctx.accounts.fee_token_mint.key(), false),
-            // 8) fee_token_user_associated_account
-            AccountMeta::new_readonly(ctx.accounts.fee_token_user_associated_account.key(), false),
-            // 9) fee_token_receiver  (WRITABLE per IDL)
-            AccountMeta::new(ctx.accounts.fee_token_receiver.key(), false),
-            // 10) fee_billing_signer
-            AccountMeta::new_readonly(ctx.accounts.fee_billing_signer.key(), false),
-            // ---- FeeQuoter ----
-            // 11) fee_quoter
-            AccountMeta::new_readonly(ctx.accounts.fee_quoter.key(), false),
-            // 12) fee_quoter_config
-            AccountMeta::new_readonly(ctx.accounts.fee_quoter_config.key(), false),
-            // 13) fee_quoter_dest_chain
-            AccountMeta::new_readonly(ctx.accounts.fee_quoter_dest_chain.key(), false),
-            // 14) fee_quoter_billing_token_config
-            AccountMeta::new_readonly(ctx.accounts.fee_quoter_billing_token_config.key(), false),
-            // 15) fee_quoter_link_token_config
-            AccountMeta::new_readonly(ctx.accounts.fee_quoter_link_token_config.key(), false),
-            // ---- RMN ----
-            // 16) rmn_remote
-            AccountMeta::new_readonly(ctx.accounts.rmn_remote.key(), false),
-            // 17) rmn_remote_curses
-            AccountMeta::new_readonly(ctx.accounts.rmn_remote_curses.key(), false),
-            // 18) rmn_remote_config
-            AccountMeta::new_readonly(ctx.accounts.rmn_remote_config.key(), false),
-        ];
-
-        // Matching AccountInfos in the same order:
-        let acc_infos: Vec<AccountInfo> = vec![
-            ctx.accounts.config.to_account_info(),
-            ctx.accounts.dest_chain_state.to_account_info(),
-            ctx.accounts.nonce.to_account_info(),
-            // CHANGED: PDA provided as "authority" signer for the Router CPI
-            ctx.accounts.vault_pda.to_account_info(),
-            ctx.accounts.system_program.to_account_info(),
-            ctx.accounts.fee_token_program.to_account_info(),
-            ctx.accounts.fee_token_mint.to_account_info(),
-            ctx.accounts
-                .fee_token_user_associated_account
-                .to_account_info(),
-            ctx.accounts.fee_token_receiver.to_account_info(),
-            ctx.accounts.fee_billing_signer.to_account_info(),
-            ctx.accounts.fee_quoter.to_account_info(),
-            ctx.accounts.fee_quoter_config.to_account_info(),
-            ctx.accounts.fee_quoter_dest_chain.to_account_info(),
-            ctx.accounts
-                .fee_quoter_billing_token_config
-                .to_account_info(),
-            ctx.accounts.fee_quoter_link_token_config.to_account_info(),
-            ctx.accounts.rmn_remote.to_account_info(),
-            ctx.accounts.rmn_remote_curses.to_account_info(),
-            ctx.accounts.rmn_remote_config.to_account_info(),
-        ];
-
-        // Program we are CPI'ing into = Router program id
-        let ix = Instruction {
-            program_id: ctx.accounts.router_program.key(),
-            accounts: metas,
-            data: router_ix_data, // already-encoded ccip_send bytes
-        };
-
-        // Sign as the vault PDA
-        let bump: u8 = ctx.bumps.vault_pda;
-        let seeds: &[&[u8]] = &[VAULT_SEED, &[bump]]; // &[u8], &[u8]
-        let signer: &[&[&[u8]]] = &[seeds];
-
-        // Then pass them inside an array of seed-slices to invoke_signed
-        invoke_signed(&ix, &acc_infos, signer)?;
         Ok(())
     }
 

@@ -3,7 +3,11 @@ seeds = false
 skip-lint = false
 
 [programs.localnet]
-ccip_basic_receiver = "2Mh7a7oB7JAZPTpHXAf1xaNDK1ecPv3yLptQfHPV52N9"
+ccip_basic_receiver = "5XQnW8Xi2WgFhnedZKT6wqFzr1Zcif6oCLW9E8ND1tn6"
+
+[programs.devnet]
+ccip_basic_receiver = "5XQnW8Xi2WgFhnedZKT6wqFzr1Zcif6oCLW9E8ND1tn6"
+solana_bridge_asset_program = "BLraGeYr2uPW7pPPHLiYq3JzC2seVSDy9zFMoF3NM7iQ"
 
 [provider]
 cluster = "Localnet"
